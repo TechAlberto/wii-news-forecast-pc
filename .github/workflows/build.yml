@@ -11,20 +11,8 @@ permissions:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: News + Forecast (Release, win32)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: News Channel
-            path: source/news
-            target: newschannel
-            exe: newschannel
-          - name: Forecast Channel
-            path: source/forecast
-            target: forecastchannel
-            exe: forecastchannel
     defaults:
       run:
         shell: msys2 {0}
@@ -44,20 +32,42 @@ jobs:
             mingw-w64-i686-ninja
             mingw-w64-i686-pkgconf
             mingw-w64-i686-curl
-            mingw-w64-i686-sdl3
+            mingw-w64-i686-libiconv
 
-      - name: Configure (Release)
-        working-directory: ${{ matrix.path }}
-        run: cmake -S pc -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
-
-      - name: Build
-        working-directory: ${{ matrix.path }}
-        run: cmake --build build-ci --target ${{ matrix.target }}
-
-      - name: Smoke test
-        working-directory: ${{ matrix.path }}
+      - name: Fetch SDL3 source
+        shell: pwsh
         run: |
-          ./build-ci/${{ matrix.exe }}.exe --version
-          if [ "${{ matrix.target }}" = "newschannel" ]; then
-            ./build-ci/${{ matrix.exe }}.exe --selftest
-          fi
+          Invoke-WebRequest -Uri "https://github.com/libsdl-org/SDL/releases/download/release-3.2.30/SDL3-3.2.30.tar.gz" -OutFile SDL3.tar.gz
+          tar -xzf SDL3.tar.gz
+
+      - name: Build SDL3 (static, 32-bit)
+        run: |
+          PREFIX="$(cygpath -w "$PWD/prefix32")"
+          cmake -S SDL3-3.2.30 -B sdl3-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DSDL_TESTS=OFF \
+            -DSDL_EXAMPLES=OFF \
+            -DSDL_VULKAN=OFF
+          cmake --build sdl3-build --target install
+          echo "SDL3_PREFIX=$PREFIX" >> "$GITHUB_ENV"
+
+      - name: Build News Channel
+        run: |
+          cd source/news
+          cmake -S pc -B build-ci -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPC_SDL3_DIR="$SDL3_PREFIX"
+          cmake --build build-ci --target newschannel
+          ./build-ci/newschannel.exe --version
+          ./build-ci/newschannel.exe --selftest
+
+      - name: Build Forecast Channel
+        run: |
+          cd source/forecast
+          cmake -S pc -B build-ci -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPC_SDL3_DIR="$SDL3_PREFIX"
+          cmake --build build-ci --target forecastchannel
+          ./build-ci/forecastchannel.exe --version
