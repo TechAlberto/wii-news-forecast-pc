@@ -15,6 +15,10 @@ the globe, the music, the remote-style controls and the original layouts.
 
 ## Quick start
 
+> **Ready-to-run download:** the
+> [latest release](https://github.com/TechAlberto/wii-news-forecast-pc/releases/latest)
+> bundles both programs in one ZIP.
+
 Download the repository (green **Code** button → **Download ZIP**, or
 `git clone https://github.com/TechAlberto/wii-news-forecast-pc.git`) and open
 one of the two folders:
