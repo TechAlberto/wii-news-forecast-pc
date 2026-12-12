@@ -51,7 +51,13 @@ void TestExpHeap() {
     PC_CHECK(b + 0x200 + 32 > memory + size);
 
     u8* c = static_cast<u8*>(MEMAllocFromExpHeapEx(heap, 1, 4));
-    PC_CHECK(c != NULL && IsAligned(c, 4) && c > a && c < b);
+    // The 32-byte alignment of a can leave a small free fragment in front of
+    // it, and the allocator may hand that fragment out first; whether it
+    // exists depends on where the host put the heap. c must be inside the
+    // heap and overlap neither a nor b, but not necessarily above a.
+    PC_CHECK(c != NULL && IsAligned(c, 4));
+    PC_CHECK(c >= memory && c + 1 <= memory + size);
+    PC_CHECK((c + 1 <= a || c >= a + 100) && (c + 1 <= b || c >= b + 0x200));
 
     PC_CHECK(MEMAllocFromExpHeapEx(heap, size, 4) == NULL);
 
