@@ -1,0 +1,63 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: News Channel
+            path: source/news
+            target: newschannel
+            exe: newschannel
+          - name: Forecast Channel
+            path: source/forecast
+            target: forecastchannel
+            exe: forecastchannel
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 (32-bit MinGW-w64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: false
+          install: >-
+            mingw-w64-i686-gcc
+            mingw-w64-i686-cmake
+            mingw-w64-i686-ninja
+            mingw-w64-i686-pkgconf
+            mingw-w64-i686-curl
+            mingw-w64-i686-sdl3
+
+      - name: Configure (Release)
+        working-directory: ${{ matrix.path }}
+        run: cmake -S pc -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        working-directory: ${{ matrix.path }}
+        run: cmake --build build-ci --target ${{ matrix.target }}
+
+      - name: Smoke test
+        working-directory: ${{ matrix.path }}
+        run: |
+          ./build-ci/${{ matrix.exe }}.exe --version
+          if [ "${{ matrix.target }}" = "newschannel" ]; then
+            ./build-ci/${{ matrix.exe }}.exe --selftest
+          fi
